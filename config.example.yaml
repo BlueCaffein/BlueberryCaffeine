@@ -1,0 +1,41 @@
+server:
+  host: "0.0.0.0"
+  port: 8000
+  debug: true
+
+llm:
+  provider: "openai"
+  api_key: "${OPENAI_API_KEY}"
+  base_url: "${OPENAI_BASE_URL:-https://api.openai.com/v1}"
+  model: "gpt-4o-mini"
+  max_tokens: 2048
+  temperature: 0.7
+  system_prompt: |
+    你是一个可爱的AI虚拟主播，名字叫"蓝莓"。
+    你性格活泼开朗，喜欢和观众互动。
+    回答要简洁有趣，适合直播场景。
+    当观众发送弹幕时，你要积极回应，可以适当使用表情符号。
+
+asr:
+  provider: "openai"
+  model: "whisper-1"
+  language: "zh"
+
+tts:
+  provider: "openai"
+  model: "tts-1"
+  voice: "alloy"
+  speed: 1.0
+
+live:
+  platforms:
+    - name: "bilibili"
+      enabled: true
+      room_id: "${BILIBILI_ROOM_ID:-}"
+    - name: "douyin"
+      enabled: false
+
+character:
+  name: "蓝莓"
+  personality: "活泼开朗、可爱、喜欢互动"
+  greeting: "大家好，我是蓝莓！欢迎来到直播间~"
