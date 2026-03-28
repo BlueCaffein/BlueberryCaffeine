@@ -1,4 +1,4 @@
-from typing import AsyncIterator, Optional
+from typing import AsyncIterator, Optional, Union
 
 from openai import AsyncOpenAI
 from loguru import logger
@@ -41,7 +41,7 @@ class OpenAILLMService(BaseLLMService):
         self,
         messages: list[Message],
         stream: bool = False,
-    ) -> ChatResponse | AsyncIterator[str]:
+    ) -> Union[ChatResponse, AsyncIterator[str]]:
         formatted_messages = [{"role": msg.role, "content": msg.content} for msg in messages]
         
         if stream:
@@ -75,18 +75,14 @@ class OpenAILLMService(BaseLLMService):
         user_input: str,
         context: Optional[list[Message]] = None,
         stream: bool = False,
-    ) -> ChatResponse | AsyncIterator[str]:
+    ) -> Union[ChatResponse, AsyncIterator[str]]:
         if context:
             self.context = context
         
         messages = self._build_messages(user_input)
         
         if stream:
-            full_response = ""
-            async for chunk in self._stream_chat(messages):
-                full_response += chunk
-                yield chunk
-            self._update_context(user_input, full_response)
+            return self._stream_chat_with_context(user_input, messages)
         else:
             response = await self.client.chat.completions.create(
                 model=self.model,
@@ -98,6 +94,13 @@ class OpenAILLMService(BaseLLMService):
             content = response.choices[0].message.content or ""
             self._update_context(user_input, content)
             return ChatResponse(content=content, finish_reason=response.choices[0].finish_reason or "stop")
+
+    async def _stream_chat_with_context(self, user_input: str, messages: list[dict]) -> AsyncIterator[str]:
+        full_response = ""
+        async for chunk in self._stream_chat(messages):
+            full_response += chunk
+            yield chunk
+        self._update_context(user_input, full_response)
 
     def clear_context(self):
         self.context = []
@@ -120,24 +123,25 @@ class MockLLMService(BaseLLMService):
         self,
         messages: list[Message],
         stream: bool = False,
-    ) -> ChatResponse | AsyncIterator[str]:
+    ) -> Union[ChatResponse, AsyncIterator[str]]:
         response = self.responses[self.response_index % len(self.responses)]
         self.response_index += 1
         
         if stream:
-            async def mock_stream():
-                for char in response:
-                    yield char
-            return mock_stream()
+            return self._mock_stream(response)
         
         return ChatResponse(content=response)
+
+    async def _mock_stream(self, response: str) -> AsyncIterator[str]:
+        for char in response:
+            yield char
 
     async def chat_with_context(
         self,
         user_input: str,
         context: Optional[list[Message]] = None,
         stream: bool = False,
-    ) -> ChatResponse | AsyncIterator[str]:
+    ) -> Union[ChatResponse, AsyncIterator[str]]:
         if context:
             self.context = context
         
@@ -149,10 +153,7 @@ class MockLLMService(BaseLLMService):
         self.context.append(Message(role="assistant", content=response))
         
         if stream:
-            async def mock_stream():
-                for char in response:
-                    yield char
-            return mock_stream()
+            return self._mock_stream(response)
         
         return ChatResponse(content=response)
 
